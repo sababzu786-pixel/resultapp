@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>School Result Card Generator</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- PDF Generation Library -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap');
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f3f4f6;
+        }
+
+        .result-card-container {
+            width: 210mm; 
+            min-height: 297mm; /* Full A4 Height */
+            background: white;
+            margin: auto;
+            padding: 50px;
+            border: 20px solid #1e3a8a;
+            position: relative;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+        }
+
+        .watermark {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%) rotate(-45deg);
+            font-size: 70px;
+            color: rgba(0,0,0,0.03);
+            pointer-events: none;
+            z-index: 0;
+            white-space: nowrap;
+            font-weight: 800;
+        }
+
+        @media print {
+            body { background: none; padding: 0; }
+            .no-print { display: none; }
+            .result-card-container { box-shadow: none; border-width: 15px !important; margin: 0; }
+        }
+    </style>
+</head>
+<body class="p-4 md:p-10">
+
+    <div class="max-w-7xl mx-auto">
+        <!-- Header Section -->
+        <div class="no-print mb-8 text-center">
+            <h1 class="text-4xl font-extrabold text-blue-900 mb-2">Result Card Pro Generator</h1>
+            <p class="text-gray-600">Enter details, add subjects, and generate professional PDF reports.</p>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+            
+            <!-- Left Side: Form Inputs (No Print) -->
+            <div class="no-print bg-white p-6 rounded-xl shadow-md lg:col-span-4 border border-gray-200 overflow-y-auto max-h-[85vh]">
+                <h2 class="text-xl font-semibold mb-4 text-gray-800 border-b pb-2 flex items-center gap-2">
+                    <i class="fas fa-edit text-blue-600"></i> Setup Details
+                </h2>
+                
+                <!-- School Info -->
+                <div class="space-y-4">
+                    <div class="bg-blue-50 p-3 rounded-lg">
+                        <label class="block text-xs font-bold text-blue-800 uppercase mb-1">School Name</label>
+                        <input type="text" id="inputSchoolName" placeholder="Enter School Name" 
+                               class="w-full p-2 border rounded focus:ring-2 focus:ring-blue-500 outline-none"
+                               oninput="updatePreview()">
+                        
+                        <label class="block text-xs font-bold text-blue-800 uppercase mt-3 mb-1">Logo</label>
+                        <input type="file" id="inputLogo" accept="image/*" 
+                               class="w-full text-xs text-gray-500 file:mr-2 file:py-1 file:px-3 file:rounded file:border-0 file:bg-blue-600 file:text-white hover:file:bg-blue-700"
+                               onchange="handleLogo(event)">
+                    </div>
+
+                    <!-- Student Info -->
+                    <div class="grid grid-cols-1 gap-3">
+                        <div>
+                            <label class="block text-xs font-bold text-gray-600 uppercase">Student Name</label>
+                            <input type="text" id="inputStudentName" class="w-full p-2 border rounded focus:ring-2 focus:ring-blue-500 outline-none" oninput="updatePreview()">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-gray-600 uppercase">Father Name</label>
+                            <input type="text" id="inputFatherName" class="w-full p-2 border rounded focus:ring-2 focus:ring-blue-500 outline-none" oninput="updatePreview()">
+                        </div>
+                        <div class="grid grid-cols-2 gap-2">
+                            <div>
+                                <label class="block text-xs font-bold text-gray-600 uppercase">Roll No</label>
+                                <input type="text" id="inputRollNo" class="w-full p-2 border rounded focus:ring-2 focus:ring-blue-500 outline-none" oninput="updatePreview()">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-gray-600 uppercase">Class</label>
+                                <input type="text" id="inputClass" class="w-full p-2 border rounded focus:ring-2 focus:ring-blue-500 outline-none" oninput="updatePreview()">
+                            </div>
+                        </div>
+                    </div>
+
+                    <hr>
+
+                    <!-- Subjects Section -->
+                    <div>
+                        <h3 class="font-bold text-gray-800 mb-3 flex justify-between items-center">
+                            Subjects & Marks
+                            <button onclick="addSubjectRow()" class="text-xs bg-green-600 text-white px-2 py-1 rounded hover:bg-green-700">
+                                <i class="fas fa-plus"></i> Add Subject
+                            </button>
+                        </h3>
+                        <div id="subjectInputsContainer" class="space-y-3">
+                            <!-- Rows will be added here -->
+                        </div>
+                    </div>
+
+                    <button onclick="downloadPDF()" class="w-full bg-blue-900 hover:bg-blue-800 text-white font-bold py-4 px-4 rounded-lg transition duration-200 mt-6 flex items-center justify-center gap-2 shadow-lg">
+                        <i class="fas fa-file-export"></i> DOWNLOAD FULL PDF
+                    </button>
+                </div>
+            </div>
+
+            <!-- Right Side: Live Preview -->
+            <div class="lg:col-span-8 flex flex-col items-center">
+                <div id="resultCard" class="result-card-container">
+                    <div class="watermark" id="cardWatermark">RESULT CARD</div>
+                    
+                    <!-- Header -->
+                    <div class="flex items-center justify-between border-b-4 border-blue-900 pb-6 mb-8 relative z-10">
+                        <div class="w-28 h-28 flex items-center justify-center border-2 border-gray-100 rounded-lg overflow-hidden bg-gray-50 shadow-sm">
+                            <img id="previewLogo" src="https://via.placeholder.com/150?text=LOGO" alt="Logo" class="max-w-full max-h-full object-contain">
+                        </div>
+                        <div class="flex-1 text-center px-6">
+                            <h2 id="previewSchoolName" class="text-4xl font-black text-blue-900 uppercase leading-tight tracking-tight">SCHOOL NAME HERE</h2>
+                            <p class="text-xl font-bold text-gray-500 mt-2 tracking-[0.2em] border-t border-gray-200 pt-2">ANNUAL REPORT CARD</p>
+                        </div>
+                        <div class="w-28 text-right flex flex-col justify-center">
+                            <div class="text-sm font-black text-blue-900 bg-blue-50 p-2 rounded">SESSION<br>2024-25</div>
+                        </div>
+                    </div>
+
+                    <!-- Student Info -->
+                    <div class="grid grid-cols-2 gap-y-6 gap-x-12 mb-10 relative z-10 bg-gray-50 p-6 rounded-xl border border-gray-200">
+                        <div class="flex flex-col">
+                            <span class="text-[10px] font-black text-blue-900 uppercase tracking-widest">Student Name</span>
+                            <span id="previewStudentName" class="text-xl font-bold text-gray-800 border-b-2 border-blue-100 pb-1">---</span>
+                        </div>
+                        <div class="flex flex-col">
+                            <span class="text-[10px] font-black text-blue-900 uppercase tracking-widest">Father Name</span>
+                            <span id="previewFatherName" class="text-xl font-bold text-gray-800 border-b-2 border-blue-100 pb-1">---</span>
+                        </div>
+                        <div class="flex flex-col">
+                            <span class="text-[10px] font-black text-blue-900 uppercase tracking-widest">Roll Number</span>
+                            <span id="previewRollNo" class="text-xl font-bold text-gray-800 border-b-2 border-blue-100 pb-1">---</span>
+                        </div>
+                        <div class="flex flex-col">
+                            <span class="text-[10px] font-black text-blue-900 uppercase tracking-widest">Class / Grade</span>
+                            <span id="previewClass" class="text-xl font-bold text-gray-800 border-b-2 border-blue-100 pb-1">---</span>
+                        </div>
+                    </div>
+
+                    <!-- Marks Table -->
+                    <div class="relative z-10 mb-10">
+                        <table class="w-full text-center border-collapse border-2 border-blue-900">
+                            <thead>
+                                <tr class="bg-blue-900 text-white">
+                                    <th class="p-3 border border-blue-800 uppercase text-sm tracking-wider">Subject Name</th>
+                                    <th class="p-3 border border-blue-800 uppercase text-sm tracking-wider">Total Marks</th>
+                                    <th class="p-3 border border-blue-800 uppercase text-sm tracking-wider">Obtained</th>
+                                    <th class="p-3 border border-blue-800 uppercase text-sm tracking-wider">Percentage</th>
+                                    <th class="p-3 border border-blue-800 uppercase text-sm tracking-wider">Grade</th>
+                                </tr>
+                            </thead>
+                            <tbody id="previewTableBody" class="text-gray-800 font-medium">
+                                <!-- Dynamic rows -->
+                            </tbody>
+                            <tfoot id="tableFooter" class="bg-gray-100 font-bold hidden">
+                                <tr>
+                                    <td class="p-3 border border-gray-300 text-right uppercase text-blue-900">Grand Total</td>
+                                    <td id="totalPossible" class="p-3 border border-gray-300">0</td>
+                                    <td id="totalObtained" class="p-3 border border-gray-300 text-blue-700">0</td>
+                                    <td id="totalPercentage" class="p-3 border border-gray-300">0%</td>
+                                    <td id="overallGrade" class="p-3 border border-gray-300 text-green-700">--</td>
+                                </tr>
+                            </tfoot>
+                        </table>
+                    </div>
+
+                    <!-- Grading Scale (Small) -->
+                    <div class="mb-10 text-[9px] text-gray-500 italic flex gap-4 justify-center uppercase font-bold">
+                        <span>A+: 90%+</span>
+                        <span>A: 80-89%</span>
+                        <span>B: 70-79%</span>
+                        <span>C: 60-69%</span>
+                        <span>D: 50-59%</span>
+                        <span>F: Below 50%</span>
+                    </div>
+
+                    <!-- Footer -->
+                    <div class="flex justify-between mt-20 relative z-10 px-10">
+                        <div class="text-center w-48">
+                            <div class="h-12 border-b border-gray-400 mb-2"></div>
+                            <div class="font-black text-blue-900 uppercase text-xs tracking-tighter">Class Teacher</div>
+                        </div>
+                        <div class="text-center w-48">
+                            <div class="h-12 border-b border-gray-400 mb-2 flex items-end justify-center">
+                                <span class="text-gray-300 italic text-xs">Official Stamp</span>
+                            </div>
+                            <div class="font-black text-blue-900 uppercase text-xs tracking-tighter">Principal Signature</div>
+                        </div>
+                    </div>
+
+                    <div class="absolute bottom-6 left-12 text-[10px] text-gray-400 font-medium italic">
+                        Document digitally generated on: <span id="currentDate"></span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        document.getElementById('currentDate').innerText = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+
+        let subjects = [];
+
+        function addSubjectRow() {
+            const id = Date.now();
+            const container = document.getElementById('subjectInputsContainer');
+            
+            const div = document.createElement('div');
+            div.className = "bg-gray-50 p-3 rounded border border-gray-200 subject-row";
+            div.id = `input-row-${id}`;
+            div.innerHTML = `
+                <div class="grid grid-cols-12 gap-2 mb-2">
+                    <input type="text" placeholder="Subject" class="col-span-5 p-1 text-sm border rounded" oninput="updateSubjectData(${id}, 'name', this.value)">
+                    <input type="number" placeholder="Total" class="col-span-3 p-1 text-sm border rounded" oninput="updateSubjectData(${id}, 'total', this.value)">
+                    <input type="number" placeholder="Got" class="col-span-3 p-1 text-sm border rounded" oninput="updateSubjectData(${id}, 'got', this.value)">
+                    <button onclick="removeSubjectRow(${id})" class="col-span-1 text-red-500 hover:text-red-700">
+                        <i class="fas fa-times"></i>
+                    </button>
+                </div>
+            `;
+            container.appendChild(div);
+            subjects.push({ id, name: '', total: 0, got: 0 });
+            updatePreview();
+        }
+
+        function removeSubjectRow(id) {
+            document.getElementById(`input-row-${id}`).remove();
+            subjects = subjects.filter(s => s.id !== id);
+            updatePreview();
+        }
+
+        function updateSubjectData(id, field, value) {
+            const sub = subjects.find(s => s.id === id);
+            if (sub) {
+                if (field === 'name') sub.name = value;
+                else sub[field] = parseFloat(value) || 0;
+            }
+            updatePreview();
+        }
+
+        function calculateGrade(percentage) {
+            if (percentage >= 90) return 'A+';
+            if (percentage >= 80) return 'A';
+            if (percentage >= 70) return 'B';
+            if (percentage >= 60) return 'C';
+            if (percentage >= 50) return 'D';
+            return 'F';
+        }
+
+        function updatePreview() {
+            // Header Info
+            const schoolName = document.getElementById('inputSchoolName').value;
+            document.getElementById('previewSchoolName').innerText = schoolName || "SCHOOL NAME HERE";
+            document.getElementById('cardWatermark').innerText = schoolName ? schoolName.toUpperCase() : "RESULT CARD";
+
+            // Student Info
+            document.getElementById('previewStudentName').innerText = document.getElementById('inputStudentName').value || "---";
+            document.getElementById('previewFatherName').innerText = document.getElementById('inputFatherName').value || "---";
+            document.getElementById('previewRollNo').innerText = document.getElementById('inputRollNo').value || "---";
+            document.getElementById('previewClass').innerText = document.getElementById('inputClass').value || "---";
+
+            // Table Body
+            const tbody = document.getElementById('previewTableBody');
+            tbody.innerHTML = '';
+            
+            let totalPossible = 0;
+            let totalObtained = 0;
+
+            if (subjects.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="5" class="p-8 text-gray-300 italic">No subjects added yet...</td></tr>';
+                document.getElementById('tableFooter').classList.add('hidden');
+            } else {
+                document.getElementById('tableFooter').classList.remove('hidden');
+                subjects.forEach(sub => {
+                    const perc = sub.total > 0 ? (sub.got / sub.total) * 100 : 0;
+                    const grade = calculateGrade(perc);
+                    
+                    totalPossible += sub.total;
+                    totalObtained += sub.got;
+
+                    const row = `
+                        <tr class="hover:bg-blue-50 transition-colors">
+                            <td class="p-3 border border-gray-300 text-left font-bold text-blue-900">${sub.name || '---'}</td>
+                            <td class="p-3 border border-gray-300">${sub.total}</td>
+                            <td class="p-3 border border-gray-300">${sub.got}</td>
+                            <td class="p-3 border border-gray-300">${perc.toFixed(1)}%</td>
+                            <td class="p-3 border border-gray-300 font-bold ${grade === 'F' ? 'text-red-600' : 'text-green-700'}">${grade}</td>
+                        </tr>
+                    `;
+                    tbody.innerHTML += row;
+                });
+
+                // Update Footer
+                const overallPerc = totalPossible > 0 ? (totalObtained / totalPossible) * 100 : 0;
+                document.getElementById('totalPossible').innerText = totalPossible;
+                document.getElementById('totalObtained').innerText = totalObtained;
+                document.getElementById('totalPercentage').innerText = overallPerc.toFixed(1) + '%';
+                document.getElementById('overallGrade').innerText = calculateGrade(overallPerc);
+            }
+        }
+
+        function handleLogo(event) {
+            const file = event.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = (e) => document.getElementById('previewLogo').src = e.target.result;
+                reader.readAsDataURL(file);
+            }
+        }
+
+        function downloadPDF() {
+            const element = document.getElementById('resultCard');
+            const studentName = document.getElementById('inputStudentName').value || 'Student';
+            const schoolName = document.getElementById('inputSchoolName').value || 'School';
+            
+            // Temporary styling for PDF to ensure it looks perfect on A4
+            const opt = {
+                margin:       0,
+                filename:     `${studentName}_${schoolName}_Result.pdf`,
+                image:        { type: 'jpeg', quality: 1.0 },
+                html2canvas:  { scale: 2, useCORS: true, letterRendering: true },
+                jsPDF:        { unit: 'mm', format: 'a4', orientation: 'portrait' }
+            };
+
+            html2pdf().set(opt).from(element).save();
+        }
+
+        // Initialize with one row
+        addSubjectRow();
+    </script>
+
+</body>
+</html>
